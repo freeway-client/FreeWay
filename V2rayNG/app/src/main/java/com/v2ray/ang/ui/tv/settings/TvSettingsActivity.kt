@@ -84,7 +84,6 @@ class TvSettingsActivity : BaseComponentActivity() {
                 .padding(horizontal = 48.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 rows.TvSettingsForm(
                     viewModel, systemVpnSettingsAvailable,
-                    onModeHelpClicked = { viewModel.openModeHelp(this@TvSettingsActivity) },
                     onSystemVpnSettingsClicked = { viewModel.openSystemVpnSettings(this@TvSettingsActivity) }
                 )
             }

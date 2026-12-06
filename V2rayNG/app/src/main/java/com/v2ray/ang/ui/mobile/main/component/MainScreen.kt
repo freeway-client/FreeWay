@@ -1,15 +1,21 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -28,10 +34,24 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.v2ray.ang.R
+import com.v2ray.ang.extension.toast
+import com.v2ray.ang.freeway.FreeWayAnnouncementDialog
+import com.v2ray.ang.freeway.FreeWayFooter
+import com.v2ray.ang.freeway.FreeWayPromoCard
+import com.v2ray.ang.freeway.RemoteConfigViewModel
+import com.v2ray.ang.util.Utils
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.vm.MainViewModel
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
@@ -46,10 +66,21 @@ fun MainScreen(
     mainViewModel: MainViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
+    onRequestServiceRestart: () -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val trafficState by mainViewModel.trafficState.collectAsStateWithLifecycle()
+    val selectedGroupStateFlow = remember(uiState.selectedGroupId) {
+        mainViewModel.serverGroupState(uiState.selectedGroupId)
+    }
+    val selectedGroupState by selectedGroupStateFlow.collectAsStateWithLifecycle()
+    val selectedRow = selectedGroupState.rows.firstOrNull { it.guid == uiState.selectedGuid }
+    val remoteViewModel: RemoteConfigViewModel = viewModel()
+    val remoteState by remoteViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val groups = uiState.groups
-    val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
+    val selectedGroup = groups.firstOrNull { it.id == uiState.selectedGroupId }
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
@@ -57,11 +88,13 @@ fun MainScreen(
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
-    val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = uiState.searchQuery
+    var showSelfCheck by remember { mutableStateOf(false) }
+    var showSpeedTest by remember { mutableStateOf(false) }
+    var showFaq by remember { mutableStateOf(false) }
+    var showBatteryGuide by remember { mutableStateOf(false) }
     var showDelAllConfirm by remember { mutableStateOf(false) }
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
@@ -94,7 +127,7 @@ fun MainScreen(
     }
 
     val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar, so the server lists can scroll clear of it.
+    // Height of the bottom overlay (remote footer), so the server lists can scroll clear of it.
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(pagerState) {
@@ -138,6 +171,13 @@ fun MainScreen(
         QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
     }
 
+    if (remoteState.showAnnouncement) {
+        FreeWayAnnouncementDialog(
+            config = remoteState.config,
+            onConfirm = { remoteViewModel.announcementShown() }
+        )
+    }
+
     if (showUpdateSubDialog) {
         SubscriptionUpdateDialog(
             subId = uiState.selectedGroupId,
@@ -147,47 +187,86 @@ fun MainScreen(
         )
     }
 
+    if (showSelfCheck) {
+        NetworkSelfCheckDialog(
+            isRunning = isRunning,
+            onDismiss = { showSelfCheck = false }
+        )
+    }
+    if (showSpeedTest) {
+        DownloadSpeedTestDialog(
+            isRunning = isRunning,
+            onDismiss = { showSpeedTest = false }
+        )
+    }
+    if (showFaq) {
+        FreeWayFaqDialog(onDismiss = { showFaq = false })
+    }
+    if (showBatteryGuide) {
+        BatteryGuideDialog(
+            onOpenSettings = {
+                showBatteryGuide = false
+                openBatteryOptimizationSettings(context)
+            },
+            onDismiss = { showBatteryGuide = false }
+        )
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             MainDrawerContent(
                 drawerState = drawerState,
+                isRunning = isRunning,
                 onNavigate = { route ->
                     scope.launch { drawerState.close() }
                     onNavigate(route)
-                }
+                },
+                onAction = { action ->
+                    scope.launch { drawerState.close() }
+                    onAction(action)
+                },
+                onTool = { tool ->
+                    scope.launch { drawerState.close() }
+                    when (tool) {
+                        DrawerTool.SelfCheck -> showSelfCheck = true
+                        DrawerTool.SpeedTest -> showSpeedTest = true
+                        DrawerTool.Faq -> showFaq = true
+                    }
+                },
+                onBatteryGuide = {
+                    scope.launch { drawerState.close() }
+                    if (isIgnoringBatteryOptimizations(context)) {
+                        context.toast(R.string.freeway_battery_already)
+                    } else {
+                        showBatteryGuide = true
+                    }
+                },
+                onRequestServiceRestart = onRequestServiceRestart
             )
         }
     ) {
         Scaffold(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
-                MainTopBar(
-                    isLoading = isLoading,
-                    showSearch = showSearch,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = { onAction(MainAction.Search(it)) },
-                    onSearchClose = {
-                        onAction(MainAction.Search(""))
-                        showSearch = false
-                    },
-                    onSearchToggle = { show: Boolean -> showSearch = show },
+                val onMoreMenuAction: (MainMoreMenuAction) -> Unit = { action ->
+                    when (action) {
+                        MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+                        MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+                        MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+                        MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+                        MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+                        MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+                        MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                        MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+                        MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+                        MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
+                    }
+                }
+                FreeWayHomeHeader(
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onAction = onAction,
-                    onMoreMenuAction = { action ->
-                        when (action) {
-                            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
-                            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
-                            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
-                            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
-                            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
-                            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
-                            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
-                            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
-                            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateSubDialog = true
-                        }
-                    }
+                    onMoreMenuAction = onMoreMenuAction
                 )
             },
             floatingActionButton = {},
@@ -196,7 +275,6 @@ fun MainScreen(
             val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
 
             Box(Modifier.fillMaxSize()) {
-            if (groups.isNotEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -207,6 +285,30 @@ fun MainScreen(
                             end = innerPadding.calculateEndPadding(layoutDirection)
                         )
                 ) {
+                    if (remoteState.showPromo) {
+                        FreeWayPromoCard(
+                            config = remoteState.config,
+                            onOpen = { url -> Utils.openUri(context, url) },
+                            onDismiss = { remoteViewModel.dismissPromo() }
+                        )
+                    }
+                    FreeWayConnectCard(
+                        displayText = displayText,
+                        isRunning = isRunning,
+                        selectedRow = selectedRow,
+                        onToggle = { onAction(MainAction.ToggleService) },
+                        onTestCurrent = { onAction(MainAction.TestCurrentServer) }
+                    )
+                    FreeWayTrafficCard(traffic = trafficState)
+                    if (selectedGroup != null && selectedGroup.id.isNotEmpty()) {
+                        FreeWaySubscriptionCard(
+                            groupName = selectedGroup.remarks,
+                            onUpdate = { showUpdateSubDialog = true }
+                        )
+                    }
+                    if (groups.isEmpty()) {
+                        FreeWayEmptyState(Modifier.weight(1f))
+                    } else {
                     if (groups.size > 1) {
                         GroupTabBar(
                             groups = groups,
@@ -225,7 +327,7 @@ fun MainScreen(
 
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f),
                         userScrollEnabled = true,
                         beyondViewportPageCount = 1,
                         key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
@@ -256,18 +358,58 @@ fun MainScreen(
                             )
                         )
                     }
+                    }
                 }
-            }
-                MainBottomBar(
-                    displayText = displayText,
-                    isRunning = isRunning,
-                    isDarkTheme = isDarkTheme,
-                    onAction = onAction,
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .onSizeChanged { bottomBarHeightPx = it.height }
-                )
+                        .fillMaxWidth()
+                        .onSizeChanged { bottomBarHeightPx = it.height },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (remoteState.showFooter) {
+                        FreeWayFooter(
+                            config = remoteState.config,
+                            onOpenUrl = { url -> Utils.openUri(context, url) },
+                            onCopyContact = { contact ->
+                                clipboardManager.setText(AnnotatedString(contact))
+                                context.toast(R.string.freeway_copied)
+                            }
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/** FreeWay empty state: sparkle branding shown before the first server is added. */
+@Composable
+private fun FreeWayEmptyState(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_freeway_sparkle),
+            contentDescription = null,
+            modifier = Modifier.size(96.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(top = 16.dp)
+        )
+        Text(
+            text = stringResource(R.string.freeway_empty_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp)
+        )
     }
 }

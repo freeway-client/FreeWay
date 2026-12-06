@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
@@ -48,6 +49,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
+import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.PerAppProxyViewModel
 
@@ -85,6 +87,9 @@ class PerAppProxyActivity : BaseComponentActivity() {
             bypassApps = bypassApps,
             searchQuery = searchQuery,
             onBackClick = { finish() },
+            onRoutingClick = {
+                startActivity(Intent(this, RoutingSettingActivity::class.java))
+            },
             onPerAppProxyChanged = { viewModel.setPerAppProxyEnabled(it) },
             onBypassAppsChanged = { viewModel.setBypassAppsEnabled(it) },
             onToggleApp = { viewModel.toggle(it) },
@@ -107,6 +112,7 @@ fun PerAppProxyScreen(
     bypassApps: Boolean,
     searchQuery: String,
     onBackClick: () -> Unit,
+    onRoutingClick: () -> Unit,
     onPerAppProxyChanged: (Boolean) -> Unit,
     onBypassAppsChanged: (Boolean) -> Unit,
     onToggleApp: (String) -> Unit,
@@ -182,6 +188,14 @@ fun PerAppProxyScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // The custom-mode landing page also carries the way into the
+            // routing rules, which used to be this mode's only destination.
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_routing_24dp),
+                title = stringResource(R.string.routing_settings_title),
+                onClick = onRoutingClick
+            )
+            AppDivider()
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surface

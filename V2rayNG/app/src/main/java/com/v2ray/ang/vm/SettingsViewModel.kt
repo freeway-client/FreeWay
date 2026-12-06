@@ -37,10 +37,6 @@ class SettingsViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun openModeHelp(context: Context) {
-        Utils.openUri(context, AppConfig.APP_WIKI_MODE)
-    }
-
     private fun reportSystemVpnSettingsFailure(error: RuntimeException) {
         LogUtil.e(AppConfig.TAG, "Cannot open system VPN settings", error)
         toastError(R.string.toast_system_vpn_settings_unavailable)

@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.mobile.main
 
 import android.graphics.Bitmap
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.TrafficUpdateMessage
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -32,6 +33,20 @@ data class MainUiState(
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
     val shareQRCodeBitmap: Bitmap? = null
+)
+
+/**
+ * Live traffic state for the home traffic card. Fed by daemon broadcasts;
+ * when the service stops, the last session's totals stay visible with zero
+ * rates until a new session starts.
+ */
+data class TrafficUiState(
+    val isRunning: Boolean = false,
+    val upRateBps: Long = 0L,
+    val downRateBps: Long = 0L,
+    val totalUpBytes: Long = 0L,
+    val totalDownBytes: Long = 0L,
+    val sessionStartMillis: Long = 0L
 )
 
 /**
@@ -92,6 +107,7 @@ sealed class MainServiceEvent {
     data class MeasureConfigNotify(val progress: String, val requestId: String) : MainServiceEvent()
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent()
     data class MeasureConfigCancelled(val requestId: String) : MainServiceEvent()
+    data class TrafficUpdate(val message: TrafficUpdateMessage) : MainServiceEvent()
 }
 
 /** Main-thread request ownership; a late reply must not complete a newer test. */

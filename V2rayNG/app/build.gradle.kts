@@ -5,6 +5,24 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+// FreeWay release signing: credentials live outside the repo in
+// ~/workspace/freeway/keystore.properties (never committed). When the file is
+// absent (e.g. F-Droid builds), the release build type stays unsigned by us.
+val freewayKeystoreProps: Map<String, String> =
+    rootProject.file("../../keystore.properties").takeIf { it.exists() }
+        ?.readLines()
+        ?.mapNotNull { line ->
+            val idx = line.indexOf('=')
+            if (idx > 0) {
+                line.substring(0, idx).trim() to line.substring(idx + 1).trim()
+            } else {
+                null
+            }
+        }
+        ?.toMap()
+        ?: emptyMap()
+val freewaySigningAvailable = freewayKeystoreProps.containsKey("storeFile")
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk {
@@ -14,11 +32,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.v2ray.ang"
+        applicationId = "com.freeway.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 764
-        versionName = "2.4.4"
+        versionCode = 104
+        versionName = "1.2.2"
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {
@@ -42,6 +60,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (freewaySigningAvailable) {
+            create("freewayRelease") {
+                storeFile = file(freewayKeystoreProps.getValue("storeFile"))
+                storePassword = freewayKeystoreProps["storePassword"]
+                keyAlias = freewayKeystoreProps["keyAlias"]
+                keyPassword = freewayKeystoreProps["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -49,6 +78,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (freewaySigningAvailable) {
+                signingConfig = signingConfigs.getByName("freewayRelease")
+            }
         }
     }
 
@@ -96,7 +128,7 @@ android {
                 .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
                 .forEach { output ->
                     val abi = output.getFilter("ABI") ?: "universal"
-                    output.outputFileName = "v2rayNG_${variant.versionName}-fdroid_${abi}.apk"
+                    output.outputFileName = "FreeWay_${variant.versionName}-fdroid_${abi}.apk"
                     if (versionCodes.containsKey(abi)) {
                         output.versionCodeOverride =
                             (100 * variant.versionCode + versionCodes[abi]!!).plus(5000000)
@@ -116,7 +148,7 @@ android {
                     else
                         "universal"
 
-                    output.outputFileName = "v2rayNG_${variant.versionName}_${abi}.apk"
+                    output.outputFileName = "FreeWay_${variant.versionName}_${abi}.apk"
                     if (versionCodes.containsKey(abi)) {
                         output.versionCodeOverride =
                             (1000000 * versionCodes[abi]!!).plus(variant.versionCode)
@@ -151,6 +183,11 @@ android {
 
     packaging {
         jniLibs {
+            // Keep native libraries compressed inside the APK (legacy
+            // packaging extracts them once at install). Storing them
+            // uncompressed (useLegacyPackaging = false) inflates the
+            // downloadable APK by tens of MB; compressing them is a pure
+            // download-size win that drops no ABI and no feature.
             useLegacyPackaging = true
         }
     }

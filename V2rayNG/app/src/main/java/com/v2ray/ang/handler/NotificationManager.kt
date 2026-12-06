@@ -16,6 +16,8 @@ import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.toSpeedString
+import com.v2ray.ang.freeway.TrafficSessionAccumulator
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.ui.mobile.main.MainActivity
 import com.v2ray.ang.util.LogUtil
@@ -32,19 +34,29 @@ object NotificationManager {
     private const val NOTIFICATION_PENDING_INTENT_STOP_V2RAY = 1
     private const val NOTIFICATION_PENDING_INTENT_RESTART_V2RAY = 2
     private const val NOTIFICATION_ICON_THRESHOLD = 3000
-    private const val QUERY_INTERVAL_MS = 3000L
+    private const val QUERY_INTERVAL_MS = 1000L
 
     private var lastQueryTime = 0L
     private var mBuilder: NotificationCompat.Builder? = null
     private var speedNotificationJob: Job? = null
     private var mNotificationManager: NotificationManager? = null
 
+    // Session traffic accounting fed by the stats loop below; the UI process
+    // cannot query the core, so each poll also broadcasts a snapshot to it.
+    private val trafficSession = TrafficSessionAccumulator()
+
+    /** Resets the traffic session accounting; called when a fresh core session starts. */
+    fun resetTrafficSession() {
+        trafficSession.reset(System.currentTimeMillis())
+    }
+
     /**
-     * Starts the speed notification.
+     * Starts the traffic stats loop. The loop always runs while the core runs
+     * so the main screen can show live traffic; the speed text in the
+     * notification itself stays gated by [AppConfig.PREF_SPEED_ENABLED].
      * @param currentConfig The current profile configuration.
      */
     fun startSpeedNotification() {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
         if (speedNotificationJob != null || CoreServiceManager.isRunning() == false) return
 
         var lastZeroSpeed = false
@@ -266,7 +278,22 @@ object NotificationManager {
         val proxyTotal = proxyUplink + proxyDownlink
         val directTotal = directUplink + directDownlink
         val zeroSpeed = proxyTotal + directTotal == 0L
-        if (!zeroSpeed || !lastZeroSpeed) {
+
+        // Publish the session snapshot to the UI process (traffic card). The
+        // deltas consumed above are the only read of the core counters, so
+        // this stays the single consumer.
+        val snapshot = trafficSession.record(
+            upDelta = proxyUplink + directUplink,
+            downDelta = proxyDownlink + directDownlink,
+            nowMillis = queryTime
+        )
+        getService()?.let { service ->
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_TRAFFIC_UPDATE, snapshot)
+        }
+
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true &&
+            (!zeroSpeed || !lastZeroSpeed)
+        ) {
             val text = StringBuilder()
             appendSpeedString(
                 text, AppConfig.TAG_PROXY,

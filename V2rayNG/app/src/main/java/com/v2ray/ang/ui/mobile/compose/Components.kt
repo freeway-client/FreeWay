@@ -66,6 +66,7 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 fun AppTopBar(
     title: String,
     onBackClick: () -> Unit,
+    titleIcon: @Composable (() -> Unit)? = null,
     isLoading: Boolean = false,
     isSearchActive: Boolean = false,
     searchQuery: String = "",
@@ -85,7 +86,13 @@ fun AppTopBar(
                         placeholder = searchPlaceholder
                     )
                 } else {
-                    Text(text = title)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (titleIcon != null) {
+                            titleIcon()
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(text = title)
+                    }
                 }
             },
             navigationIcon = {

@@ -20,6 +20,7 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.TrafficUpdateMessage
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -39,6 +40,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.TrafficUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
@@ -73,6 +75,29 @@ internal fun locateProfileGroupId(subscriptionId: String, groups: List<GroupMapI
     val groupId = subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
     return groupId.takeIf { id -> groups.any { it.id == id } }
 }
+
+/**
+ * Landing-group rule for the main screen: keep the selected group while it
+ * has servers; when it is empty, fall back to the first group in tab order
+ * that has servers. When every group is empty, or the selection is not in
+ * the list at all, the selection is returned unchanged so nothing jumps.
+ */
+internal fun firstNonEmptyGroupId(
+    groups: List<GroupMapItem>,
+    selectedGroupId: String,
+    serverCounts: Map<String, Int>
+): String {
+    if (groups.size <= 1) return selectedGroupId
+    if (groups.none { it.id == selectedGroupId }) return selectedGroupId
+    if ((serverCounts[selectedGroupId] ?: 0) > 0) return selectedGroupId
+    return groups.firstOrNull { (serverCounts[it.id] ?: 0) > 0 }?.id ?: selectedGroupId
+}
+
+/** The first subscription created by an import: present after, absent before. */
+internal fun newlyImportedGroupId(
+    subIdsBefore: Set<String>,
+    subIdsAfter: List<String>
+): String? = subIdsAfter.firstOrNull { it !in subIdsBefore }
 
 private fun applyTestDelayResults(
     servers: List<ServersCache>,
@@ -143,6 +168,10 @@ class MainViewModel(
 
                 AppConfig.MSG_MEASURE_CONFIG_CANCEL -> MainServiceEvent.MeasureConfigCancelled(requestId)
 
+                AppConfig.MSG_TRAFFIC_UPDATE -> safeIntent
+                    .serializable<TrafficUpdateMessage>("content")
+                    ?.let { MainServiceEvent.TrafficUpdate(it) }
+
                 else -> null
             }
             event?.let { mainServiceEventChannel.trySend(it) }
@@ -188,6 +217,12 @@ class MainViewModel(
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    // Live traffic for the home traffic card, fed by daemon broadcasts. Kept
+    // apart from uiState so per-second updates do not recompose the whole
+    // main screen.
+    private val _trafficState = MutableStateFlow(TrafficUiState())
+    val trafficState: StateFlow<TrafficUiState> = _trafficState.asStateFlow()
 
     // ---------- Keyword filtering ----------
     private var filterJob: Job? = null
@@ -284,6 +319,18 @@ class MainViewModel(
                     cancelPendingTestResults()
                     resetTestStatus()
                 }
+            }
+
+            is MainServiceEvent.TrafficUpdate -> {
+                val message = event.message
+                _trafficState.value = TrafficUiState(
+                    isRunning = true,
+                    upRateBps = message.upRateBps,
+                    downRateBps = message.downRateBps,
+                    totalUpBytes = message.totalUpBytes,
+                    totalDownBytes = message.totalDownBytes,
+                    sessionStartMillis = message.sessionStartMillis
+                )
             }
         }
     }
@@ -539,6 +586,21 @@ class MainViewModel(
         return resolved
     }
 
+    /**
+     * Applies [firstNonEmptyGroupId] using live GUID-list sizes (cheap: no
+     * profile decoding) and persists the outcome when the landing group moves
+     * away from an empty one.
+     */
+    private fun preferNonEmptyGroup(groups: List<GroupMapItem>, selectedGroup: String): String {
+        if (groups.size <= 1) return selectedGroup
+        val counts = groups.associate { group -> group.id to getServerGuidList(group.id).size }
+        val preferred = firstNonEmptyGroupId(groups, selectedGroup, counts)
+        if (preferred != selectedGroup) {
+            setSelectedSubscriptionId(preferred)
+        }
+        return preferred
+    }
+
     private fun radialPreloadOrder(groups: List<GroupMapItem>, selectedIndex: Int): List<String> {
         if (groups.isEmpty()) return emptyList()
         val result = ArrayList<String>((groups.size - 1).coerceAtLeast(0))
@@ -567,7 +629,7 @@ class MainViewModel(
                         remarks = it.subscription.remarks,
                     )
                 }
-                val selectedGroup = resolveSelectedGroup(groups)
+                val selectedGroup = preferNonEmptyGroup(groups, resolveSelectedGroup(groups))
                 val validIds = groups.mapTo(HashSet()) { it.id }
                 groupUiFlows.keys.removeAll { it !in validIds }
                 groupServerFlows.keys.removeAll { it !in validIds }
@@ -642,9 +704,19 @@ class MainViewModel(
         launchLoading {
             withContext(ioDispatcher) {
                 try {
+                    val subIdsBefore = MmkvManager.decodeSubscriptions()
+                        .mapTo(HashSet()) { it.guid }
                     val (count, countSub) = importBatchConfigFromText(
                         configText, uiState.value.selectedGroupId, true
                     )
+                    val importedGroupId = if (countSub > 0) {
+                        newlyImportedGroupId(
+                            subIdsBefore,
+                            MmkvManager.decodeSubscriptions().map { it.guid }
+                        )
+                    } else {
+                        null
+                    }
                     when {
                         count > 0 -> {
                             toast(getString(R.string.title_import_config_count, count))
@@ -653,6 +725,14 @@ class MainViewModel(
 
                         countSub > 0 -> setupGroupTab(forceRefresh = true)
                         else -> toastError(R.string.toast_failure)
+                    }
+                    // Land on the freshly imported subscription so its nodes
+                    // are visible right away instead of an empty prior tab.
+                    if (importedGroupId != null &&
+                        getServerGuidList(importedGroupId).isNotEmpty()
+                    ) {
+                        setupGroupJob?.join()
+                        subscriptionIdChanged(importedGroupId)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -670,7 +750,19 @@ class MainViewModel(
         SubscriptionUpdateViewModel(app).updateSubscriptions(
             subId = subId,
             onLoadingStateChanged = { loading -> setLoading(loading) },
-            onUpdated = { setupGroupTab(forceRefresh = true) }
+            onUpdated = {
+                val refreshJob = setupGroupTab(forceRefresh = true)
+                // After updating one subscription, land on its tab so the
+                // refreshed nodes are what the user sees.
+                if (subId.isNotEmpty() && subId != uiState.value.selectedGroupId) {
+                    viewModelScope.launch(ioDispatcher) {
+                        refreshJob.join()
+                        if (getServerGuidList(subId).isNotEmpty()) {
+                            subscriptionIdChanged(subId)
+                        }
+                    }
+                }
+            }
         )
     }
 
@@ -1039,6 +1131,11 @@ class MainViewModel(
 
     // ---------- Running state ----------
     private fun updateRunningState(running: Boolean, clearTestingText: Boolean = true) {
+        if (!running) {
+            // Keep the last session's totals on the traffic card; only the
+            // rates stop. A fresh session overwrites them on its first update.
+            _trafficState.update { it.copy(isRunning = false, upRateBps = 0L, downRateBps = 0L) }
+        }
         if (!running || clearTestingText) testRequests.invalidateCurrent()
         _uiState.update { state ->
             state.copy(

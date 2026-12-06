@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">FreeWay</string>
     <string name="app_widget_name">آلشت</string>
     <string name="app_tile_name">آلشت</string>
     <string name="app_tile_first_use">سی کرت ٱولی و کار بوردن ای ویژیی، ٱول ز من برنومه ی سرور ازاف کۊنین</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">سی وانۊ کردن، بلگه ن بلم بکشین!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">سرویس v2rayNG</string>
+    <string name="notification_channel_service">سرویس FreeWay</string>
     <string name="notification_channel_subscription_updates">ورۊ کردن اشتراکا</string>
     <string name="notification_channel_connection_checks">واجۊری منپیز</string>
     <string name="notification_action_stop_v2ray">واڌاشتن</string>
@@ -593,4 +593,65 @@
     <string name="action_more">بیشتر</string>
     <string name="action_clear">پاک کردن</string>
     <string name="connection_connected_tv">منپیز هڌ</string>
+    <string name="freeway_promo_close">بستن</string>
+    <string name="freeway_copied">کپی شد</string>
+    <string name="freeway_empty_hint">هنی سروری نیس. سی اضافه کردن اشتراک یا وارد کردن تنظیمات + ره بزن.</string>
+    <string name="freeway_tagline">آزاد مث کفتر</string>
+    <string name="freeway_about_intro">Based on the open-source v2rayNG project, rebuilt on the Xray core with a brand-new interface and interaction.</string>
+    <string name="freeway_about_protocols">Supports VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / WireGuard / SOCKS / HTTP and other mainstream protocols</string>
+    <string name="freeway_about_compat">Supports importing Clash, sing-box and SIP008 subscription addresses, as well as import via QR code, clipboard and file</string>
+    <string name="freeway_about_license">Open source under the GPL-3.0 license. Source code: GitHub freeway-client</string>
+    <string name="freeway_theme_title">رنگ تم</string>
+    <string name="freeway_theme_sky">آبی آسمانی</string>
+    <string name="freeway_theme_mint">سبز نعنایی</string>
+    <string name="freeway_theme_sakura">صورتی شکوفه</string>
+    <string name="freeway_theme_grape">بنفش انگوری</string>
+    <string name="freeway_theme_night">شب</string>
+    <string name="freeway_upload">آپلود</string>
+    <string name="freeway_download">دانلود</string>
+    <string name="freeway_duration">مدت اتصال</string>
+    <string name="freeway_current_node">نود فعلی</string>
+    <string name="freeway_no_node">نودی انتخاب نشده</string>
+    <string name="freeway_update_sub">به‌روزرسانی</string>
+    <string name="freeway_drawer_tools">Quick tools</string>
+    <string name="freeway_mode_title">Routing mode</string>
+    <string name="freeway_mode_rule">Rules</string>
+    <string name="freeway_mode_global">Global</string>
+    <string name="freeway_mode_custom">Custom</string>
+    <string name="freeway_mode_applied">Routing mode applied</string>
+    <string name="freeway_tool_self_check">Network check</string>
+    <string name="freeway_tool_speed_test">Download test</string>
+    <string name="freeway_tool_battery">Keep-alive guide</string>
+    <string name="freeway_tool_export_log">Export logs</string>
+    <string name="freeway_tool_faq">Help &amp; FAQ</string>
+    <string name="freeway_check_network">Network connection</string>
+    <string name="freeway_check_dns">DNS resolution</string>
+    <string name="freeway_check_direct">Direct internet</string>
+    <string name="freeway_check_proxy">Proxy connection</string>
+    <string name="freeway_check_exit">Exit location</string>
+    <string name="freeway_check_ok">OK</string>
+    <string name="freeway_check_fail">Failed</string>
+    <string name="freeway_check_running">Checking…</string>
+    <string name="freeway_check_not_running">Service not running</string>
+    <string name="freeway_speed_start">Start test</string>
+    <string name="freeway_speed_running">Testing…</string>
+    <string name="freeway_speed_via_proxy">Via proxy</string>
+    <string name="freeway_speed_direct">Direct</string>
+    <string name="freeway_speed_failed">Test failed, check your connection</string>
+    <string name="freeway_speed_hint">Downloads a small test file over the current connection and measures the real throughput.</string>
+    <string name="freeway_battery_message">Some phones kill background apps aggressively, which drops the connection. Allow FreeWay to ignore battery optimizations so it can stay connected.</string>
+    <string name="freeway_battery_open">Open settings</string>
+    <string name="freeway_battery_already">Battery optimization is already off for FreeWay</string>
+    <string name="freeway_faq_q1">Connected but no internet?</string>
+    <string name="freeway_faq_a1">First run the network check in the drawer: it tells you whether the problem is your local network, DNS, or the node. If the node is at fault, test all nodes and pick one with a lower delay, then reconnect.</string>
+    <string name="freeway_faq_q2">Pages load slowly or delay is high?</string>
+    <string name="freeway_faq_a2">Use "Test all delays" in the drawer and switch to the fastest node. In Global mode everything goes through the proxy, which can be slower; Rules mode usually feels faster for local sites.</string>
+    <string name="freeway_faq_q3">The connection drops when the app is in the background?</string>
+    <string name="freeway_faq_a3">Your phone is likely killing the app. Open the keep-alive guide in the drawer and allow FreeWay to ignore battery optimizations; also lock FreeWay in the recent-apps screen if your phone supports it.</string>
+    <string name="freeway_faq_q4">Subscription update failed?</string>
+    <string name="freeway_faq_a4">Check your network first, then copy the subscription link again and retry. If it keeps failing, remove the subscription and import it again from the + button on the home screen.</string>
+    <string name="freeway_faq_q5">How do I share the proxy with a TV or computer?</string>
+    <string name="freeway_faq_a5">Turn on "LAN sharing" in the drawer, connect the other device to the same Wi-Fi, then set its proxy to this phone\'s IP address and the SOCKS port shown in Settings. Keep FreeWay connected while sharing.</string>
+    <string name="freeway_faq_q6">What is the difference between Rules, Global and Custom modes?</string>
+    <string name="freeway_faq_a6">Rules mode sends only matched traffic through the proxy and connects directly otherwise. Global mode proxies everything. Custom mode uses the routing rules you edit yourself in the routing settings.</string>
 </resources>

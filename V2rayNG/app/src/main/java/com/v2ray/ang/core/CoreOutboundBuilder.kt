@@ -731,7 +731,7 @@ object CoreOutboundBuilder {
         val tlsSetting = OutboundBean.StreamSettingsBean.TlsSettingsBean(
             allowInsecure = allowInsecure,
             serverName = sni.nullIfBlank(),
-            fingerprint = profileItem.fingerPrint.nullIfBlank(),
+            fingerprint = sanitizeFingerprint(profileItem.fingerPrint),
             alpn = profileItem.alpn?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.takeIf { !it.isNullOrEmpty() },
             echConfigList = profileItem.echConfigList.nullIfBlank(),
             verifyPeerCertByName = profileItem.verifyPeerCertByName.nullIfBlank(),
@@ -752,6 +752,27 @@ object CoreOutboundBuilder {
         if (profileItem.finalMask.isNullOrEmpty()) {
             updateOutboundFragment(streamSettings)
         }
+    }
+
+    /**
+     * Fingerprints the bundled Xray-core can actually complete a REALITY
+     * handshake with. Verified against the bundled core revision: chrome,
+     * firefox and safari authenticate; qq, ios, edge, android, random and
+     * randomized do not (the server cannot read the auth out of those
+     * ClientHellos, falls back to the camouflage site's real certificate,
+     * and the client aborts — the profile connects but passes no traffic).
+     * Panels in the wild still hand out the broken values, so anything
+     * outside the working set is normalized to chrome here, at the single
+     * point every profile-based outbound is built. An empty fingerprint
+     * stays empty: the core default authenticates fine.
+     * Re-evaluate when the bundled core's REALITY fingerprint support widens.
+     */
+    private val REALITY_SAFE_FINGERPRINTS = setOf("chrome", "firefox", "safari")
+
+    private fun sanitizeFingerprint(raw: String?): String? {
+        val fp = raw?.trim()?.lowercase().orEmpty()
+        if (fp.isEmpty()) return null
+        return if (fp in REALITY_SAFE_FINGERPRINTS) fp else "chrome"
     }
 
     /**

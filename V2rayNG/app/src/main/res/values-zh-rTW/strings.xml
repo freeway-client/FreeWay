@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">FreeWay</string>
     <string name="app_widget_name">開關</string>
     <string name="app_tile_name">開關</string>
     <string name="app_tile_first_use">首次使用此功能，請使用此應用程式新增伺服器</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">請下拉重新整理！</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG 服務</string>
+    <string name="notification_channel_service">FreeWay 服務</string>
     <string name="notification_channel_subscription_updates">訂閱更新</string>
     <string name="notification_channel_connection_checks">連線檢查</string>
     <string name="notification_action_stop_v2ray">停止</string>
@@ -591,4 +591,65 @@
     <string name="action_more">更多</string>
     <string name="action_clear">清除</string>
     <string name="connection_connected_tv">已連線</string>
+    <string name="freeway_promo_close">關閉</string>
+    <string name="freeway_copied">已複製到剪貼板</string>
+    <string name="freeway_empty_hint">暫無節點。點右上角 + 新增訂閱或匯入設定。</string>
+    <string name="freeway_tagline">如鴿子般自由</string>
+    <string name="freeway_about_intro">基於 v2rayNG 開源項目二次開發，採用 Xray 核心，全新界面與交互。</string>
+    <string name="freeway_about_protocols">支持 VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / WireGuard / SOCKS / HTTP 等主流協議</string>
+    <string name="freeway_about_compat">支持 Clash 訂閱地址、sing-box 訂閱地址、SIP008 訂閱地址導入，也支持掃碼、剪貼板、文件導入</string>
+    <string name="freeway_about_license">本項目遵循 GPL-3.0 開源協議。源代碼：GitHub freeway-client</string>
+    <string name="freeway_theme_title">主題配色</string>
+    <string name="freeway_theme_sky">晴空藍</string>
+    <string name="freeway_theme_mint">薄荷綠</string>
+    <string name="freeway_theme_sakura">櫻花粉</string>
+    <string name="freeway_theme_grape">葡萄紫</string>
+    <string name="freeway_theme_night">墨夜</string>
+    <string name="freeway_upload">上傳</string>
+    <string name="freeway_download">下載</string>
+    <string name="freeway_duration">連接時長</string>
+    <string name="freeway_current_node">目前節點</string>
+    <string name="freeway_no_node">未選擇節點</string>
+    <string name="freeway_update_sub">更新訂閱</string>
+    <string name="freeway_drawer_tools">快捷工具</string>
+    <string name="freeway_mode_title">模式切換</string>
+    <string name="freeway_mode_rule">規則</string>
+    <string name="freeway_mode_global">全局</string>
+    <string name="freeway_mode_custom">自訂</string>
+    <string name="freeway_mode_applied">已切換模式</string>
+    <string name="freeway_tool_self_check">網路自檢</string>
+    <string name="freeway_tool_speed_test">下載測速</string>
+    <string name="freeway_tool_battery">背景保活</string>
+    <string name="freeway_tool_export_log">匯出日誌</string>
+    <string name="freeway_tool_faq">使用教學</string>
+    <string name="freeway_check_network">網路連線</string>
+    <string name="freeway_check_dns">DNS 解析</string>
+    <string name="freeway_check_direct">直連網路</string>
+    <string name="freeway_check_proxy">代理連線</string>
+    <string name="freeway_check_exit">出口資訊</string>
+    <string name="freeway_check_ok">正常</string>
+    <string name="freeway_check_fail">異常</string>
+    <string name="freeway_check_running">檢測中…</string>
+    <string name="freeway_check_not_running">服務未執行</string>
+    <string name="freeway_speed_start">開始測速</string>
+    <string name="freeway_speed_running">測速中…</string>
+    <string name="freeway_speed_via_proxy">經代理</string>
+    <string name="freeway_speed_direct">直連</string>
+    <string name="freeway_speed_failed">測速失敗，請檢查網路連線</string>
+    <string name="freeway_speed_hint">透過目前連線下載一個小檔案，測量真實下載速度。</string>
+    <string name="freeway_battery_message">部分手機會在背景結束應用，導致連線中斷。允許 FreeWay 忽略電池最佳化，就能保持背景連線。</string>
+    <string name="freeway_battery_open">去設定</string>
+    <string name="freeway_battery_already">FreeWay 已不受電池最佳化限制</string>
+    <string name="freeway_faq_q1">顯示已連線但無法上網？</string>
+    <string name="freeway_faq_a1">先用側邊欄裡的「網路自檢」，它能分清是本地網路、DNS 還是節點的問題。如果是節點的問題，用「一鍵測延遲」換一個延遲低的節點再重連。</string>
+    <string name="freeway_faq_q2">網頁打開慢、延遲高？</string>
+    <string name="freeway_faq_a2">用側邊欄的「一鍵測延遲」，切換到最快的節點。全局模式所有流量都走代理，可能更慢；規則模式訪問本地網站通常更快。</string>
+    <string name="freeway_faq_q3">切到背景就斷線？</string>
+    <string name="freeway_faq_a3">多半是手機把應用結束了。用側邊欄的「背景保活」允許 FreeWay 忽略電池最佳化；如果手機支持，也可以在最近任務裡鎖定 FreeWay。</string>
+    <string name="freeway_faq_q4">訂閱更新失敗？</string>
+    <string name="freeway_faq_a4">先檢查網路，再重新複製訂閱連結重試。如果一直失敗，刪掉訂閱，用首頁右上角 + 重新匯入。</string>
+    <string name="freeway_faq_q5">怎麼把代理分享給電視或電腦？</string>
+    <string name="freeway_faq_a5">打開側邊欄的「局域網共享」，讓另一台設備連同一個 Wi-Fi，再把它的代理設定為本機 IP 和設定裡顯示的 SOCKS 端口。分享期間保持 FreeWay 連線。</string>
+    <string name="freeway_faq_q6">規則、全局、自訂三種模式有什麼區別？</string>
+    <string name="freeway_faq_a6">規則模式只讓命中的流量走代理，其餘直連；全局模式全部流量走代理；自訂模式用你在路由設定裡自己編輯的規則。</string>
 </resources>

@@ -13,11 +13,13 @@ import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.fmt.ClashFmt
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
 import com.v2ray.ang.fmt.MasqueFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
+import com.v2ray.ang.fmt.SingBoxFmt
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.TrojanFmt
 import com.v2ray.ang.fmt.V2rayNFmt
@@ -27,6 +29,7 @@ import com.v2ray.ang.fmt.WireguardFmt
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import com.google.gson.JsonObject
 import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import okhttp3.Headers
@@ -320,6 +323,72 @@ object AngConfigManager {
     }
 
     /**
+     * Parses whole-document import formats that do not use per-line URIs:
+     * SIP008 JSON (a "servers" array), sing-box JSON (an "outbounds" array
+     * whose entries use "type" instead of the Xray "protocol" field) and
+     * Clash YAML (a "proxies:" list).
+     *
+     * @param server The document string.
+     * @param subid The subscription ID.
+     * @param append Whether to append the configurations.
+     * @return The number of configurations parsed.
+     */
+    private fun parseImportedFormats(server: String, subid: String, append: Boolean): Int {
+        try {
+            if (ClashFmt.looksLikeClash(server)) {
+                return commitImportedProfiles(ClashFmt.parse(server), subid, append)
+            }
+            val root = JsonUtil.parseString(server.trim()) ?: return 0
+            return when {
+                root.has("servers") -> commitImportedProfiles(
+                    ShadowsocksFmt.parseSip008(server), subid, append
+                )
+
+                root.has("outbounds") && isSingBoxDocument(root) -> commitImportedProfiles(
+                    SingBoxFmt.parse(server), subid, append
+                )
+
+                else -> 0
+            }
+        } catch (e: ProfileStorageException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to parse imported document format", e)
+            return 0
+        }
+    }
+
+    /**
+     * Distinguishes a sing-box document from an Xray one: sing-box
+     * outbounds carry "type", Xray outbounds carry "protocol".
+     */
+    private fun isSingBoxDocument(root: JsonObject): Boolean {
+        val outbounds = root.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray
+            ?: return false
+        var hasType = false
+        for (entry in outbounds) {
+            if (!entry.isJsonObject) continue
+            if (entry.asJsonObject.has("protocol")) return false
+            if (entry.asJsonObject.has("type")) hasType = true
+        }
+        return hasType
+    }
+
+    private fun commitImportedProfiles(
+        configs: List<ProfileItem>,
+        subid: String,
+        append: Boolean,
+    ): Int {
+        if (configs.isEmpty()) return 0
+        configs.forEach { config ->
+            config.subscriptionId = subid
+            config.description = generateDescription(config)
+        }
+        commitProfiles(configs.map(::ParsedProfile), subid, append)
+        return configs.size
+    }
+
+    /**
      * Parses a custom configuration server.
      *
      * @param server The server string.
@@ -330,6 +399,20 @@ object AngConfigManager {
     private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean): Int {
         if (server == null) {
             return 0
+        }
+        // Imported document formats (SIP008, sing-box, Clash) are tried
+        // first, on the raw text and on its base64 decoding, because whole
+        // documents never match the per-line URI parsers above.
+        val importedCount = parseImportedFormats(server, subid, append)
+        if (importedCount > 0) {
+            return importedCount
+        }
+        val decoded = Utils.decode(server)
+        if (!decoded.isNullOrEmpty() && decoded != server) {
+            val decodedCount = parseImportedFormats(decoded, subid, append)
+            if (decodedCount > 0) {
+                return decodedCount
+            }
         }
         if (server.contains("inbounds")
             && server.contains("outbounds")

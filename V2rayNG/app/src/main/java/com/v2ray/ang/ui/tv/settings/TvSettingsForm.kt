@@ -26,7 +26,6 @@ import com.v2ray.ang.vm.SettingsViewModel
 internal fun TvSettingsRows.TvSettingsForm(
     viewModel: SettingsViewModel,
     systemVpnSettingsAvailable: Boolean,
-    onModeHelpClicked: () -> Unit,
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     var uiSettingsExpanded by rememberSaveable { mutableStateOf(true) }
@@ -615,10 +614,6 @@ internal fun TvSettingsRows.TvSettingsForm(
             values = modeValues,
             selectedValue = mode,
             onSelected = { mode = it }
-        )
-        MenuRow(
-            title = stringResource(R.string.title_mode_help),
-            onClick = onModeHelpClicked
         )
         SwitchRow(
             title = stringResource(R.string.title_root_mode_enabled),
